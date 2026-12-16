@@ -145,7 +145,7 @@ Error generating stack: `+p.message+`
 
 </style>
   <style id="kafa-media-css">
-/* KAFA — motion background (CSS frames + video). No card in the coffee section. */
+/* KAFA — motion background (CSS frames + video) + a contained video box in the coffee section */
 #kafa-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#f1e8df}
 #kafa-bg video,#kafa-bg .kafa-bg-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:2}
 #kafa-bg video{opacity:0;transition:opacity .9s ease}
@@ -172,6 +172,7 @@ Error generating stack: `+p.message+`
 html.kafa-media #root{position:relative;z-index:1}
 html.kafa-media .hero{background:rgba(241,232,223,.56)}
 html.kafa-media .manifesto{background:rgba(232,221,210,.80)}
+html.kafa-media .coffee-section{background:rgba(241,232,223,.86)}
 html.kafa-media .shop-section{background:rgba(231,217,204,.80)}
 html.kafa-media .footer{background:rgba(241,232,223,.82)}
 html.kafa-media .site-header{background:rgba(241,232,223,.86)}
@@ -179,18 +180,18 @@ html.kafa-media .hero:after{content:"";position:absolute;top:0;right:0;bottom:0;
 html.kafa-media .hero-copy{position:relative;z-index:2}
 html.kafa-media .coffee3d-canvas{visibility:hidden}
 
-/* four coffee types: the box is gone and the type's clip becomes the section background */
-html.kafa-media .coffee-visual-3d{display:none !important}
-html.kafa-media .coffee-section{background:rgba(241,232,223,.54) !important}
-html.kafa-media .coffee-explorer{grid-template-columns:256px 1fr}
-html.kafa-media .coffee-details{max-width:560px}
-html.kafa-media .coffee-tabs,html.kafa-media .coffee-details{text-shadow:0 0 7px rgba(247,241,235,.95),0 0 3px rgba(247,241,235,.85)}
-html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
-#kafa-coffee{position:absolute;inset:0;z-index:3;opacity:0;transition:opacity .9s ease;pointer-events:none}
-#kafa-bg.kafa-coffee-on #kafa-coffee{opacity:1}
-.kafa-cslot{position:absolute;inset:0;opacity:0;transition:opacity .8s ease}
+/* coffee section: one contained 16:9 box, video only. Text and tabs stay on the page. */
+html.kafa-media .coffee-visual-3d > *:not(.kafa-box){display:none !important}
+html.kafa-media .coffee-visual-3d{display:flex;align-items:center;justify-content:center;min-height:0;background:transparent !important;border:0 !important;box-shadow:none !important;border-radius:0 !important}
+.kafa-box{position:relative;width:100%;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#1b120d;
+  border:1px solid rgba(41,33,28,.18);
+  box-shadow:0 20px 44px -24px rgba(30,20,14,.55),0 3px 10px rgba(30,20,14,.10)}
+.kafa-box:after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;border-radius:6px;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.14),inset 0 -40px 60px -40px rgba(20,13,9,.55)}
+#kafa-coffee{position:absolute;inset:0;z-index:1}
+.kafa-cslot{position:absolute;inset:0;opacity:0;transition:opacity .7s ease}
 .kafa-cslot.on{opacity:1}
-.kafa-cslot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2;opacity:0;transition:opacity .8s ease}
+.kafa-cslot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2;opacity:0;transition:opacity .7s ease}
 .kafa-cslot.is-live video{opacity:1}
 .kafa-cslot .kafa-frames{--kafa-fade:21s;--kafa-drift:30s}
 .kafa-cslot[data-i="0"] .kafa-frames i:nth-child(1){background-image:url(kafa-coffee-ar-1.jpg)}
@@ -209,8 +210,6 @@ html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
 @media(max-width:900px){
   html.kafa-media .hero:after{display:none}
   html.kafa-media .hero-copy{background:radial-gradient(125% 95% at 50% 42%,rgba(241,232,223,.60),rgba(241,232,223,.34) 68%,rgba(241,232,223,0) 100%)}
-  html.kafa-media .coffee-explorer{grid-template-columns:1fr}
-  html.kafa-media .coffee-details{max-width:none}
 }
 @media(prefers-reduced-motion:reduce){
   #kafa-bg:after{display:none}
@@ -282,7 +281,7 @@ html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
 
   function kick() {
     tryPlay(bgVideo);
-    if (coffeeInView && activeSlot >= 0) tryPlay(coffeeVids[activeSlot]);
+    if (boxInView && activeSlot >= 0) tryPlay(coffeeVids[activeSlot]);
   }
 
   ['touchstart', 'pointerdown', 'click', 'scroll', 'keydown'].forEach(function (ev) {
@@ -361,12 +360,16 @@ html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
     if (mqReduce.addEventListener) mqReduce.addEventListener('change', syncBg);
   }
 
-  /* ---------------- four coffee types: the clip becomes the section background ---------------- */
+  /* ---------------- coffee section: one 16:9 box, video only ---------------- */
   var COFFEE_SRC = ['kafa-coffee-ar.mp4', 'kafa-coffee-hil.mp4', 'kafa-coffee-esp.mp4', 'kafa-coffee-lat.mp4'];
-  var coffeeBox = null, coffeeSlots = [], coffeeVids = [], activeSlot = -1, coffeeInView = false;
+  var box = null, coffeeBox = null, coffeeSlots = [], coffeeVids = [], activeSlot = -1, boxInView = false;
 
   function buildCoffee() {
-    if (coffeeBox) return;
+    if (box) return box;
+    box = document.createElement('div');
+    box.className = 'kafa-box';
+    box.setAttribute('role', 'img');
+    box.setAttribute('aria-label', 'فيديو نوع القهوة');
     coffeeBox = document.createElement('div');
     coffeeBox.id = 'kafa-coffee';
     coffeeBox.setAttribute('aria-hidden', 'true');
@@ -378,7 +381,8 @@ html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
       coffeeBox.appendChild(s);
       coffeeSlots.push(s);
     }
-    bg.appendChild(coffeeBox);
+    box.appendChild(coffeeBox);
+    return box;
   }
 
   function ensureVideo(i) {
@@ -416,7 +420,7 @@ html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
       coffeeSlots[k].classList.toggle('on', k === i);
       if (k !== i && coffeeVids[k]) { try { coffeeVids[k].pause(); } catch (e) {} }
     }
-    if (coffeeInView) {
+    if (boxInView) {
       var v = ensureVideo(i);
       if (v) { tryPlay(v); retryPlay(v, 0); }
     }
@@ -440,39 +444,39 @@ html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
     return true;
   }
 
-  function watchSection() {
-    var sec = document.querySelector('.coffee-section');
-    if (!sec) return false;
-    if (sec.__kafaWatched) return true;
-    sec.__kafaWatched = true;
-    if (!('IntersectionObserver' in window)) return true;
+  function mountBox() {
+    var host = document.querySelector('.coffee-visual-3d');
+    if (!host) return false;
+    buildCoffee();
+    if (box.parentNode !== host) host.appendChild(box);
+    return true;
+  }
+
+  function watchBox() {
+    if (!box || box.__kafaWatched) return;
+    box.__kafaWatched = true;
+    if (!('IntersectionObserver' in window)) { boxInView = true; return; }
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
-        var visH = e.intersectionRect ? e.intersectionRect.height : 0;
-        var denom = Math.min(window.innerHeight || 800, e.boundingClientRect.height || 1);
-        coffeeInView = visH / denom > 0.4;
-        bg.classList.toggle('kafa-coffee-on', coffeeInView);
-        if (coffeeInView) {
+        boxInView = e.isIntersecting && e.intersectionRatio > 0.25;
+        if (boxInView) {
           var v = ensureVideo(activeSlot);
           if (v) { tryPlay(v); retryPlay(v, 0); }
-          if (bgVideo) { try { bgVideo.pause(); } catch (er) {} }
         } else {
           for (var k = 0; k < coffeeVids.length; k++) {
             if (coffeeVids[k]) { try { coffeeVids[k].pause(); } catch (er) {} }
           }
-          if (bgVideo) tryPlay(bgVideo);
         }
       });
-    }, { threshold: [0, 0.1, 0.25, 0.4, 0.6, 0.9] });
-    io.observe(sec);
-    return true;
+    }, { threshold: [0, 0.25, 0.5, 0.8] });
+    io.observe(box);
   }
 
   function init() {
     if (!bg.parentNode) startBg();
-    buildCoffee();
+    var b = mountBox();
     var a = wireTabs();
-    var b = watchSection();
+    watchBox();
     return a && b;
   }
 
@@ -486,6 +490,18 @@ html.kafa-media .coffee-tab:not(.active){color:rgba(41,33,28,.62)}
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
     setTimeout(function () { init(); }, 0);
   }
+
+  /* the React tree re-renders the coffee section on tab change; keep the box in place */
+  function startObserver() {
+    var mo = new MutationObserver(function () {
+      if (!box) return;
+      var host = document.querySelector('.coffee-visual-3d');
+      if (host && box.parentNode !== host) host.appendChild(box);
+    });
+    mo.observe(document.body, { childList: true, subtree: true });
+  }
+  if (document.body) startObserver();
+  else document.addEventListener('DOMContentLoaded', startObserver);
 })();
 
 </script></body>
