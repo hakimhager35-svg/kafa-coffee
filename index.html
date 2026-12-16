@@ -148,8 +148,7 @@ Error generating stack: `+p.message+`
 /* KAFA — video background layer + video display piece */
 #kafa-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#f1e8df}
 #kafa-bg video,#kafa-bg .kafa-bg-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-#kafa-bg .kafa-bg-still{background-size:cover;background-position:50% 50%;filter:saturate(.34) sepia(.22) brightness(1.01) blur(1.3px);transform:scale(1.02)}
-#kafa-bg video{opacity:.96;filter:saturate(.34) sepia(.22) brightness(1.01) blur(1.3px);transform:scale(1.02)}
+#kafa-bg .kafa-bg-still{background-size:cover;background-position:50% 50%}
 #kafa-bg:before{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(241,232,223,.42)}
 #kafa-bg:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 95% at 50% -10%,rgba(255,248,240,.12),rgba(38,26,19,.12))}
 html.kafa-media #root{position:relative;z-index:1}
@@ -169,7 +168,8 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
 .kafa-display-card .kafa-display-still{background-size:cover;background-position:50% 50%}
 .kafa-display-card:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.16),rgba(255,255,255,0) 44%),linear-gradient(0deg,rgba(20,13,9,.30),rgba(20,13,9,0) 42%)}
 @media(max-width:900px){
-  html.kafa-media .hero:after{width:100%;background:linear-gradient(180deg,rgba(241,232,223,.35),rgba(241,232,223,.55))}
+  html.kafa-media .hero:after{display:none}
+  html.kafa-media .hero-copy{background:radial-gradient(125% 95% at 50% 42%,rgba(241,232,223,.60),rgba(241,232,223,.34) 68%,rgba(241,232,223,0) 100%)}
 }
 @media(max-width:650px){
   .kafa-display{inset:0 0 46px 0}
@@ -189,13 +189,53 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
   var doc = document.documentElement;
   doc.classList.add('kafa-media');
 
-  var BG_SRC = 'kafa-bg.mp4';
+  var BG_DESK = 'kafa-bg.mp4';
+  var BG_MOBILE = 'kafa-bg-m.mp4';
   var BG_POSTER = 'kafa-bg-poster.jpg';
   var D_SRC = 'kafa-display.mp4';
   var D_POSTER = 'kafa-display-poster.jpg';
 
   var mqReduce = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var mqSmall = window.matchMedia('(max-width: 640px)');
+  var mqNarrow = window.matchMedia('(max-width: 900px)');
+
+  function bgSource() {
+    var saveData = false;
+    try { saveData = !!(navigator.connection && navigator.connection.saveData); } catch (e) {}
+    return (mqNarrow.matches || saveData) ? BG_MOBILE : BG_DESK;
+  }
+
+  /* start playback now, and keep trying: some phones block autoplay until the
+     media is ready, and a few (low power mode) need a touch first */
+  function tryPlay(v) {
+    if (!v) return;
+    var p;
+    try { p = v.play(); } catch (e) { return; }
+    if (p && p.catch) p.catch(function () {});
+  }
+
+  function retryPlay(v, tries) {
+    tries = tries || 0;
+    if (tries > 6) return;
+    window.setTimeout(function () {
+      if (v && v.paused) {
+        tryPlay(v);
+        retryPlay(v, tries + 1);
+      }
+    }, 400 + tries * 500);
+  }
+
+  function kick() {
+    tryPlay(bgVideo);
+    tryPlay(dVideo);
+  }
+
+  ['touchstart', 'pointerdown', 'click', 'scroll', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, kick, { passive: true, once: true });
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    if (!document.hidden) kick();
+  });
 
   /* ---------------- background video ---------------- */
   var bg = document.createElement('div');
@@ -234,32 +274,31 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
       bgVideo.setAttribute('muted', '');
       bgVideo.setAttribute('playsinline', '');
       bgVideo.setAttribute('webkit-playsinline', '');
+      bgVideo.setAttribute('autoplay', '');
+      bgVideo.setAttribute('loop', '');
+      bgVideo.setAttribute('disablepictureinpicture', '');
       bgVideo.setAttribute('aria-hidden', 'true');
       bgVideo.setAttribute('tabindex', '-1');
+      bgVideo.src = bgSource();
+      bgVideo.addEventListener('loadeddata', function () { tryPlay(bgVideo); });
+      bgVideo.addEventListener('canplay', function () { tryPlay(bgVideo); });
+      bgVideo.addEventListener('canplaythrough', function () { tryPlay(bgVideo); });
       bg.appendChild(bgVideo);
-      bgVideo.src = BG_SRC;
     }
-    var p = bgVideo.play();
-    if (p && p.catch) p.catch(function () {});
+    tryPlay(bgVideo);
+    retryPlay(bgVideo, 0);
   }
 
   function syncBg() {
-    if (mqReduce.matches || mqSmall.matches) showBgStill();
+    if (mqReduce.matches) showBgStill();
     else playBg();
   }
-
-  document.addEventListener('visibilitychange', function () {
-    if (!bgVideo) return;
-    if (document.hidden) { try { bgVideo.pause(); } catch (e) {} }
-    else { var p = bgVideo.play(); if (p && p.catch) p.catch(function () {}); }
-  });
 
   function startBg() {
     if (!bg.parentNode) document.body.insertBefore(bg, document.body.firstChild);
     syncBg();
     if (mqReduce.addEventListener) {
       mqReduce.addEventListener('change', syncBg);
-      mqSmall.addEventListener('change', syncBg);
     }
   }
 
@@ -292,11 +331,16 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     dVideo.setAttribute('muted', '');
     dVideo.setAttribute('playsinline', '');
     dVideo.setAttribute('webkit-playsinline', '');
+    dVideo.setAttribute('autoplay', '');
+    dVideo.setAttribute('loop', '');
+    dVideo.setAttribute('disablepictureinpicture', '');
     dVideo.setAttribute('tabindex', '-1');
     dVideo.src = D_SRC;
+    dVideo.addEventListener('loadeddata', function () { tryPlay(dVideo); });
+    dVideo.addEventListener('canplay', function () { tryPlay(dVideo); });
     card.appendChild(dVideo);
-    var p = dVideo.play();
-    if (p && p.catch) p.catch(function () {});
+    tryPlay(dVideo);
+    retryPlay(dVideo, 0);
   }
 
   function attachDrag() {
