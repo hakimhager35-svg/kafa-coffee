@@ -145,12 +145,30 @@ Error generating stack: `+p.message+`
 
 </style>
   <style id="kafa-media-css">
-/* KAFA — video background layer + video display piece */
+/* KAFA — motion background (CSS frames + video) and display piece */
 #kafa-bg{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#f1e8df}
-#kafa-bg video,#kafa-bg .kafa-bg-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#kafa-bg video,#kafa-bg .kafa-bg-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:2}
+#kafa-bg video{opacity:0;transition:opacity .9s ease}
+#kafa-bg.is-live video{opacity:1}
 #kafa-bg .kafa-bg-still{background-size:cover;background-position:50% 50%}
 #kafa-bg:before{content:"";position:absolute;inset:0;pointer-events:none;background:rgba(241,232,223,.42)}
-#kafa-bg:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(130% 95% at 50% -10%,rgba(255,248,240,.12),rgba(38,26,19,.12))}
+#kafa-bg:after{content:"";position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(130% 95% at 50% -10%,rgba(255,248,240,.12),rgba(38,26,19,.12))}
+
+/* pure-CSS motion layer: crossfading frames with a slow drift. Runs with no
+   JavaScript and no video, so it moves even where autoplay is blocked. */
+.kafa-frames{position:absolute;inset:0;overflow:hidden;z-index:1;--kafa-fade:24s;--kafa-drift:32s;pointer-events:none}
+.kafa-frames i{position:absolute;inset:-9%;background-size:cover;background-position:50% 50%;opacity:0;will-change:opacity,transform;backface-visibility:hidden;
+  animation-name:kafaFade,kafaDrift;animation-duration:var(--kafa-fade),var(--kafa-drift);
+  animation-timing-function:linear,ease-in-out;animation-iteration-count:infinite,infinite;animation-direction:normal,alternate}
+.kafa-frames i:nth-child(1){background-image:url(kafa-bg-f1.jpg)}
+.kafa-frames i:nth-child(2){background-image:url(kafa-bg-f2.jpg);animation-delay:calc(var(--kafa-fade) / -3),calc(var(--kafa-drift) * -.32)}
+.kafa-frames i:nth-child(3){background-image:url(kafa-bg-f3.jpg);animation-delay:calc(var(--kafa-fade) / -1.5),calc(var(--kafa-drift) * -.66)}
+@keyframes kafaFade{0%{opacity:0}7%{opacity:1}30%{opacity:1}37%{opacity:0}100%{opacity:0}}
+@keyframes kafaDrift{
+  0%{transform:scale(1.07) translate3d(0,0,0)}
+  50%{transform:scale(1.17) translate3d(-2.4%,-1.6%,0)}
+  100%{transform:scale(1.09) translate3d(2%,1.7%,0)}}
+
 html.kafa-media #root{position:relative;z-index:1}
 html.kafa-media .hero{background:rgba(241,232,223,.56)}
 html.kafa-media .manifesto{background:rgba(232,221,210,.80)}
@@ -161,12 +179,25 @@ html.kafa-media .site-header{background:rgba(241,232,223,.86)}
 html.kafa-media .hero:after{content:"";position:absolute;top:0;right:0;bottom:0;width:54%;pointer-events:none;z-index:0;background:linear-gradient(90deg,rgba(241,232,223,0),rgba(241,232,223,.5) 42%,rgba(241,232,223,.66))}
 html.kafa-media .hero-copy{position:relative;z-index:2}
 html.kafa-media .coffee3d-canvas{visibility:hidden}
+
+/* display piece */
 .kafa-display{position:absolute;inset:10px 0 58px 0;z-index:2;display:grid;place-items:center;perspective:1000px;perspective-origin:50% 45%;pointer-events:none}
 .kafa-display-card{position:relative;height:100%;aspect-ratio:3/4;border-radius:5px;border:1px solid rgba(255,255,255,.28);overflow:hidden;background:#1b120d;box-shadow:0 30px 58px -20px rgba(30,20,14,.62),0 6px 18px rgba(30,20,14,.22);transform-style:preserve-3d;will-change:transform;pointer-events:auto;cursor:grab;touch-action:pan-y}
 .kafa-display-card.is-dragging{cursor:grabbing;touch-action:none}
-.kafa-display-card video,.kafa-display-card .kafa-display-still{width:100%;height:100%;object-fit:cover;display:block}
+.kafa-display-card .kafa-frames{--kafa-fade:15s;--kafa-drift:20s;z-index:0}
+.kafa-display-card .kafa-frames i{background-image:none}
+.kafa-display-card .kafa-frames i:nth-child(1){background-image:url(kafa-display-f1.jpg)}
+.kafa-display-card .kafa-frames i:nth-child(2){background-image:url(kafa-display-f2.jpg)}
+.kafa-display-card .kafa-frames i:nth-child(3){background-image:url(kafa-display-f3.jpg)}
+.kafa-display-card video,.kafa-display-card .kafa-display-still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;z-index:1}
+.kafa-display-card video{opacity:0;transition:opacity .6s ease}
+.kafa-display-card.is-live video{opacity:1}
 .kafa-display-card .kafa-display-still{background-size:cover;background-position:50% 50%}
-.kafa-display-card:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.16),rgba(255,255,255,0) 44%),linear-gradient(0deg,rgba(20,13,9,.30),rgba(20,13,9,0) 42%)}
+.kafa-display-card:after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;background:linear-gradient(118deg,rgba(255,255,255,.16),rgba(255,255,255,0) 44%),linear-gradient(0deg,rgba(20,13,9,.30),rgba(20,13,9,0) 42%)}
+.kafa-tap{position:absolute;right:9px;bottom:9px;z-index:5;width:34px;height:34px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.6);background:rgba(28,18,12,.42);color:#f8f0e7;display:grid;place-items:center;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .3s ease;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.kafa-tap span{font-size:12px;line-height:1;transform:translateX(1px)}
+.kafa-display-card.needs-tap .kafa-tap{opacity:1;pointer-events:auto}
+
 @media(max-width:900px){
   html.kafa-media .hero:after{display:none}
   html.kafa-media .hero-copy{background:radial-gradient(125% 95% at 50% 42%,rgba(241,232,223,.60),rgba(241,232,223,.34) 68%,rgba(241,232,223,0) 100%)}
@@ -176,12 +207,14 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
 }
 @media(prefers-reduced-motion:reduce){
   #kafa-bg:after{display:none}
+  .kafa-frames i{animation:none !important;opacity:0}
+  .kafa-frames i:nth-child(1){opacity:1}
 }
 
 </style>
-  </head>
+</head>
   <body><div id="root"></div>
-  <script id="kafa-media-js">
+<script id="kafa-media-js">
 (function () {
   if (window.__kafaMedia) return;
   window.__kafaMedia = true;
@@ -204,8 +237,6 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     return (mqNarrow.matches || saveData) ? BG_MOBILE : BG_DESK;
   }
 
-  /* start playback now, and keep trying: some phones block autoplay until the
-     media is ready, and a few (low power mode) need a touch first */
   function tryPlay(v) {
     if (!v) return;
     var p;
@@ -224,6 +255,26 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     }, 400 + tries * 500);
   }
 
+  /* the video only becomes visible once it is really playing; until then the
+     CSS frame layer is what you see, and it moves on its own */
+  function wireLive(box, v) {
+    v.addEventListener('playing', function () { box.classList.add('is-live'); });
+    ['pause', 'waiting', 'stalled', 'emptied'].forEach(function (ev) {
+      v.addEventListener(ev, function () { box.classList.remove('is-live'); });
+    });
+  }
+
+  function buildFrames(host) {
+    var f = document.createElement('div');
+    f.className = 'kafa-frames';
+    f.setAttribute('aria-hidden', 'true');
+    f.appendChild(document.createElement('i'));
+    f.appendChild(document.createElement('i'));
+    f.appendChild(document.createElement('i'));
+    host.appendChild(f);
+    return f;
+  }
+
   function kick() {
     tryPlay(bgVideo);
     tryPlay(dVideo);
@@ -237,7 +288,7 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     if (!document.hidden) kick();
   });
 
-  /* ---------------- background video ---------------- */
+  /* ---------------- background ---------------- */
   var bg = document.createElement('div');
   bg.id = 'kafa-bg';
   bg.setAttribute('aria-hidden', 'true');
@@ -251,6 +302,7 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
       if (bgVideo.parentNode) bgVideo.parentNode.removeChild(bgVideo);
       bgVideo = null;
     }
+    bg.classList.remove('is-live');
     if (!bgStillEl) {
       bgStillEl = document.createElement('div');
       bgStillEl.className = 'kafa-bg-still';
@@ -283,6 +335,7 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
       bgVideo.addEventListener('loadeddata', function () { tryPlay(bgVideo); });
       bgVideo.addEventListener('canplay', function () { tryPlay(bgVideo); });
       bgVideo.addEventListener('canplaythrough', function () { tryPlay(bgVideo); });
+      wireLive(bg, bgVideo);
       bg.appendChild(bgVideo);
     }
     tryPlay(bgVideo);
@@ -295,11 +348,12 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
   }
 
   function startBg() {
-    if (!bg.parentNode) document.body.insertBefore(bg, document.body.firstChild);
-    syncBg();
-    if (mqReduce.addEventListener) {
-      mqReduce.addEventListener('change', syncBg);
+    if (!bg.parentNode) {
+      buildFrames(bg);
+      document.body.insertBefore(bg, document.body.firstChild);
     }
+    syncBg();
+    if (mqReduce.addEventListener) mqReduce.addEventListener('change', syncBg);
   }
 
   /* ---------------- display piece ---------------- */
@@ -311,8 +365,16 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
   var dragging = false;
   var lastAct = 0;
 
+  function tapPlay() {
+    if (!dVideo) return;
+    tryPlay(dVideo);
+    if (!dVideo.paused) card.classList.remove('needs-tap');
+  }
+
   function fillCard() {
     if (!card || card.firstChild) return;
+    buildFrames(card);
+
     if (mqReduce.matches) {
       var s = document.createElement('div');
       s.className = 'kafa-display-still';
@@ -320,6 +382,7 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
       card.appendChild(s);
       return;
     }
+
     dVideo = document.createElement('video');
     dVideo.muted = true;
     dVideo.defaultMuted = true;
@@ -338,18 +401,41 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     dVideo.src = D_SRC;
     dVideo.addEventListener('loadeddata', function () { tryPlay(dVideo); });
     dVideo.addEventListener('canplay', function () { tryPlay(dVideo); });
+    wireLive(card, dVideo);
+    dVideo.addEventListener('playing', function () { card.classList.remove('needs-tap'); });
+    dVideo.addEventListener('pause', function () {
+      window.setTimeout(function () { if (dVideo && dVideo.paused) card.classList.add('needs-tap'); }, 900);
+    });
     card.appendChild(dVideo);
+
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'kafa-tap';
+    btn.setAttribute('aria-label', 'تشغيل الفيديو');
+    var sp = document.createElement('span');
+    sp.textContent = '\u25B6';
+    btn.appendChild(sp);
+    btn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    btn.addEventListener('click', function (e) { e.stopPropagation(); e.preventDefault(); tapPlay(); });
+    card.appendChild(btn);
+
     tryPlay(dVideo);
     retryPlay(dVideo, 0);
+
+    window.setTimeout(function () {
+      if (dVideo && dVideo.paused) card.classList.add('needs-tap');
+    }, 1400);
   }
 
   function attachDrag() {
-    var active = false, px = 0, py = 0, sy = 0, sp = 0;
+    var active = false, px = 0, py = 0, sy = 0, sp = 0, moved = 0, t0 = 0;
 
     card.addEventListener('pointerdown', function (e) {
       if (e.button && e.button !== 0) return;
       active = true;
       dragging = true;
+      moved = 0;
+      t0 = performance.now();
       card.classList.add('is-dragging');
       px = e.clientX; py = e.clientY;
       sy = tgt.yaw; sp = tgt.pitch;
@@ -361,6 +447,7 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     card.addEventListener('pointermove', function (e) {
       if (!active) return;
       var dx = e.clientX - px, dy = e.clientY - py;
+      moved += Math.abs(e.movementX || 0) + Math.abs(e.movementY || 0);
       tgt.yaw = Math.max(-32, Math.min(32, sy + dx * 0.3));
       tgt.pitch = Math.max(-17, Math.min(17, sp - dy * 0.2));
       lastAct = performance.now();
@@ -371,9 +458,11 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
       active = false;
       dragging = false;
       card.classList.remove('is-dragging');
+      var tapped = moved < 10 && (performance.now() - t0) < 700;
       tgt.yaw = 0;
       tgt.pitch = 0;
       lastAct = performance.now();
+      if (tapped) tapPlay();
     }
     card.addEventListener('pointerup', release);
     card.addEventListener('pointercancel', release);
@@ -383,10 +472,7 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
   function loop() {
     window.requestAnimationFrame(loop);
     if (!card) return;
-    if (mqReduce.matches) {
-      card.style.transform = '';
-      return;
-    }
+    if (mqReduce.matches) { card.style.transform = ''; return; }
     var now = performance.now();
     if (!dragging && now - lastAct > 1600) {
       tgt.yaw = Math.sin(now * 0.00052) * 8.5;
@@ -432,9 +518,7 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     if (mount() || ++attempts > 200) clearInterval(timer);
   }, 100);
 
-  document.addEventListener('DOMContentLoaded', function () {
-    mount();
-  });
+  document.addEventListener('DOMContentLoaded', function () { mount(); });
 
   window.addEventListener('load', function () {
     startBg();
@@ -450,12 +534,10 @@ html.kafa-media .coffee3d-canvas{visibility:hidden}
     var host = document.querySelector('.coffee-visual-3d');
     if (host && display.parentNode !== host) host.appendChild(display);
   });
-  function startObserver() {
-    mo.observe(document.body, { childList: true, subtree: true });
-  }
+  function startObserver() { mo.observe(document.body, { childList: true, subtree: true }); }
   if (document.body) startObserver();
   else document.addEventListener('DOMContentLoaded', startObserver);
 })();
 
-  </script></body>
+</script></body>
 </html>
