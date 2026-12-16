@@ -193,6 +193,8 @@ html.kafa-media .coffee-visual-3d{display:flex;align-items:center;justify-conten
 .kafa-cslot.on{opacity:1}
 .kafa-cslot video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:2;opacity:0;transition:opacity .7s ease}
 .kafa-cslot.is-live video{opacity:1}
+/* the still-frame layer steps out of the way the moment a video really plays */
+#kafa-bg.is-live .kafa-frames,.kafa-cslot.is-live .kafa-frames{opacity:0;transition:opacity .45s ease}
 .kafa-cslot .kafa-frames{--kafa-fade:21s;--kafa-drift:30s}
 .kafa-cslot[data-i="0"] .kafa-frames i:nth-child(1){background-image:url(kafa-coffee-ar-1.jpg)}
 .kafa-cslot[data-i="0"] .kafa-frames i:nth-child(2){background-image:url(kafa-coffee-ar-2.jpg)}
@@ -213,8 +215,8 @@ html.kafa-media .coffee-visual-3d{display:flex;align-items:center;justify-conten
 }
 @media(prefers-reduced-motion:reduce){
   #kafa-bg:after{display:none}
-  .kafa-frames i{animation:none !important;opacity:0}
-  .kafa-frames i:nth-child(1){opacity:1}
+  /* keep the crossfade, drop the zoom-drift: motion stays, just gentler */
+  .kafa-frames i{animation-name:kafaFade;animation-duration:var(--kafa-fade);animation-timing-function:linear;animation-iteration-count:infinite;animation-direction:normal}
 }
 
 </style>
@@ -281,11 +283,25 @@ html.kafa-media .coffee-visual-3d{display:flex;align-items:center;justify-conten
 
   function kick() {
     tryPlay(bgVideo);
-    if (boxInView && activeSlot >= 0) tryPlay(coffeeVids[activeSlot]);
+    for (var k = 0; k < coffeeVids.length; k++) if (coffeeVids[k]) tryPlay(coffeeVids[k]);
+    if (activeSlot >= 0 && boxInView) {
+      var v = ensureVideo(activeSlot);
+      if (v) { tryPlay(v); retryPlay(v, 0); }
+    }
   }
 
+  var gestures = 0;
+  function onGesture() {
+    gestures++;
+    kick();
+    if (gestures > 6) {
+      ['touchstart', 'pointerdown', 'click', 'scroll', 'keydown'].forEach(function (ev) {
+        document.removeEventListener(ev, onGesture);
+      });
+    }
+  }
   ['touchstart', 'pointerdown', 'click', 'scroll', 'keydown'].forEach(function (ev) {
-    document.addEventListener(ev, kick, { passive: true, once: true });
+    document.addEventListener(ev, onGesture, { passive: true });
   });
 
   document.addEventListener('visibilitychange', function () {
@@ -347,8 +363,7 @@ html.kafa-media .coffee-visual-3d{display:flex;align-items:center;justify-conten
   }
 
   function syncBg() {
-    if (mqReduce.matches) showBgStill();
-    else playBg();
+    playBg();
   }
 
   function startBg() {
@@ -387,7 +402,6 @@ html.kafa-media .coffee-visual-3d{display:flex;align-items:center;justify-conten
 
   function ensureVideo(i) {
     if (i < 0 || !coffeeSlots[i] || coffeeVids[i]) return coffeeVids[i] || null;
-    if (mqReduce.matches) return null;
     var s = coffeeSlots[i];
     var v = document.createElement('video');
     v.muted = true;
@@ -425,6 +439,16 @@ html.kafa-media .coffee-visual-3d{display:flex;align-items:center;justify-conten
       if (v) { tryPlay(v); retryPlay(v, 0); }
     }
   }
+
+  /* watchdog: phones pause a muted video on their own (low power mode, tab
+     switch, memory pressure). If it should be playing and is not, restart it. */
+  window.setInterval(function () {
+    if (document.hidden) return;
+    if (bgVideo && bgVideo.paused && !bg.classList.contains('kafa-coffee-on')) tryPlay(bgVideo);
+    if (boxInView && activeSlot >= 0 && coffeeVids[activeSlot] && coffeeVids[activeSlot].paused) {
+      tryPlay(coffeeVids[activeSlot]);
+    }
+  }, 3000);
 
   function wireTabs() {
     var tabs = document.querySelectorAll('.coffee-tab');
